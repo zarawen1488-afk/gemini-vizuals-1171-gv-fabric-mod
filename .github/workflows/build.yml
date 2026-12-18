@@ -1,0 +1,50 @@
+name: Build Gemini Vizuals (1.17.1 Fabric)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      zip_path:
+        description: 'Опционально: путь к ZIP в репозитории (если не распаковывал)'
+        required: false
+        default: 'gemini-vizuals-1.17.1-fabric-with-assets.zip'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 16
+
+      - name: Prepare source (ZIP or repo root)
+        run: |
+          if [ -f "${{ github.event.inputs.zip_path }}" ]; then
+            mkdir -p work
+            unzip -q "${{ github.event.inputs.zip_path }}" -d work
+            SRC_DIR=$(find work -maxdepth 3 -name "build.gradle" -exec dirname {} \; | head -n 1)
+          else
+            SRC_DIR="."
+          fi
+          echo "SRC_DIR=$SRC_DIR" >> $GITHUB_ENV
+
+      - name: Build with Gradle
+        run: |
+          cd "$SRC_DIR"
+          if [ -f "./gradlew" ]; then
+            chmod +x ./gradlew
+            ./gradlew --no-daemon build
+          else
+            gradle --no-daemon build
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gemini-vizuals-1.17.1
+          path: |
+            build/libs/*.jar
+            work/**/build/libs/*.jar
